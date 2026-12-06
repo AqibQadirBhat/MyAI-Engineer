@@ -71,7 +71,9 @@ def test_chat_api(client):
     assert response.status_code == 200
 
     data = response.json()
-    assert data["response"] == "[MOCK AI RESPONSE] Hello MyAIEngineer"
+    assert data["response"].startswith("[MOCK AI RESPONSE] ")
+    assert "You are MyAIEngineer" in data["response"]
+    assert "Hello MyAIEngineer" in data["response"]
     assert data["conversation_id"]
 
 

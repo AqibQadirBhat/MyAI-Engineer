@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import ast
 import operator
+from typing import Any
+
+from app.tools.base import Tool
+from app.tools.schema import ToolParameter, ToolSchema
 
 
 _OPERATORS = {
@@ -37,3 +41,37 @@ def calculate(expression: str) -> float:
         raise ValueError("Unsupported expression")
 
     return evaluate(tree.body)
+
+
+class CalculatorTool(Tool):
+    """Tool wrapper around the safe calculator."""
+
+    @property
+    def name(self) -> str:
+        return "calculator"
+
+    @property
+    def description(self) -> str:
+        return "Perform basic arithmetic safely."
+
+    @property
+    def schema(self) -> ToolSchema:
+        return ToolSchema(
+            name=self.name,
+            description=self.description,
+            parameters=(
+                ToolParameter(
+                    name="expression",
+                    type="string",
+                    description="Arithmetic expression to calculate.",
+                ),
+            ),
+        )
+
+    def execute(self, **kwargs: Any) -> float:
+        expression = kwargs.get("expression")
+
+        if not isinstance(expression, str):
+            raise ValueError("expression must be a string")
+
+        return calculate(expression)

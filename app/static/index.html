@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101827">
+    <title>MyAIEngineer</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: #f1f5f9;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 850px;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            background: #172235;
+        }
+
+        header {
+            padding: 15px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: #2563eb;
+            display: grid;
+            place-items: center;
+            font-size: 22px;
+        }
+
+        .brand { flex: 1; }
+
+        header h1 {
+            margin: 0;
+            font-size: 19px;
+        }
+
+        header p {
+            margin: 5px 0 0;
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        #new-chat {
+            border: 1px solid #475569;
+            border-radius: 9px;
+            padding: 9px 12px;
+            background: transparent;
+            color: white;
+            cursor: pointer;
+        }
+
+        #messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 13px 16px;
+            border-radius: 14px;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .assistant {
+            align-self: flex-start;
+            background: #26364d;
+        }
+
+        .user {
+            align-self: flex-end;
+            background: #2563eb;
+        }
+
+        .status {
+            color: #94a3b8;
+            font-size: 12px;
+            padding: 0 20px 8px;
+            min-height: 20px;
+        }
+
+        .composer {
+            padding: 15px;
+            border-top: 1px solid #334155;
+            display: flex;
+            gap: 10px;
+        }
+
+        textarea {
+            flex: 1;
+            resize: none;
+            min-height: 48px;
+            max-height: 120px;
+            padding: 14px;
+            border: 1px solid #475569;
+            border-radius: 12px;
+            background: #101827;
+            color: white;
+            font-size: 15px;
+            outline: none;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #send-button {
+            border: none;
+            border-radius: 12px;
+            padding: 0 20px;
+            background: #2563eb;
+            color: white;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        @media (max-width: 480px) {
+            header { padding: 12px; }
+            #messages { padding: 14px; }
+            .composer { padding: 10px; }
+            #send-button { padding: 0 15px; }
+            #new-chat { padding: 8px; font-size: 12px; }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="app">
+        <header>
+            <div class="logo">⚙</div>
+            <div class="brand">
+                <h1>MyAIEngineer</h1>
+                <p>Personal AI Engineering Platform</p>
+            </div>
+            <button id="new-chat" type="button">+ New Chat</button>
+        </header>
+
+        <section id="messages" aria-live="polite">
+            <div class="message assistant">
+                Hello! I'm MyAIEngineer. How can I help you today?
+            </div>
+        </section>
+
+        <div class="status" id="status"></div>
+
+        <form class="composer" id="chat-form">
+            <textarea
+                id="message-input"
+                placeholder="Message MyAIEngineer..."
+                rows="1"
+                required
+            ></textarea>
+            <button id="send-button" type="submit">Send</button>
+        </form>
+    </main>
+
+    <script>
+        const form = document.getElementById("chat-form");
+        const input = document.getElementById("message-input");
+        const messages = document.getElementById("messages");
+        const sendButton = document.getElementById("send-button");
+        const newChatButton = document.getElementById("new-chat");
+        const status = document.getElementById("status");
+
+        const STORAGE_KEY = "myai_engineer_conversation_id";
+        let conversationId = localStorage.getItem(STORAGE_KEY);
+
+        function addMessage(text, sender) {
+            const message = document.createElement("div");
+            message.className = `message ${sender}`;
+            message.textContent = text;
+            messages.appendChild(message);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function showWelcome() {
+            messages.replaceChildren();
+            addMessage(
+                "Hello! I'm MyAIEngineer. How can I help you today?",
+                "assistant"
+            );
+        }
+
+        async function loadHistory() {
+            if (!conversationId) {
+                showWelcome();
+                return;
+            }
+
+            status.textContent = "Restoring conversation...";
+
+            try {
+                const response = await fetch(
+                    `/chat/${encodeURIComponent(conversationId)}`
+                );
+
+                if (!response.ok) {
+                    throw new Error("Could not retrieve conversation.");
+                }
+
+                const data = await response.json();
+
+                messages.replaceChildren();
+
+                if (data.messages.length === 0) {
+                    showWelcome();
+                } else {
+                    for (const item of data.messages) {
+                        addMessage(
+                            item.content,
+                            item.role === "user" ? "user" : "assistant"
+                        );
+                    }
+                }
+
+                status.textContent = "Conversation restored.";
+
+            } catch (error) {
+                status.textContent = "Could not restore conversation.";
+                showWelcome();
+            }
+        }
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const message = input.value.trim();
+
+            if (!message || sendButton.disabled) return;
+
+            addMessage(message, "user");
+            input.value = "";
+            sendButton.disabled = true;
+            status.textContent = "MyAIEngineer is thinking...";
+
+            try {
+                const payload = { message };
+
+                if (conversationId) {
+                    payload.conversation_id = conversationId;
+                }
+
+                const response = await fetch("/chat", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "Request failed.");
+                }
+
+                conversationId = data.conversation_id;
+                localStorage.setItem(STORAGE_KEY, conversationId);
+
+                addMessage(data.response, "assistant");
+                status.textContent = "Conversation saved.";
+
+            } catch (error) {
+                status.textContent = "Message could not be sent.";
+                addMessage("Error: " + error.message, "assistant");
+            } finally {
+                sendButton.disabled = false;
+                input.focus();
+            }
+        });
+
+        newChatButton.addEventListener("click", () => {
+            conversationId = null;
+            localStorage.removeItem(STORAGE_KEY);
+            showWelcome();
+            status.textContent = "Started a new conversation.";
+            input.focus();
+        });
+
+        input.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                form.requestSubmit();
+            }
+        });
+
+        loadHistory();
+    </script>
+</body>
+</html>
