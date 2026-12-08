@@ -1,3 +1,5 @@
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -23,3 +25,8 @@ class ChatResponse(BaseModel):
     response: str
     sources: list[str] = Field(default_factory=list)
     used_knowledge: bool = False
+
+
+class AgentRunRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=1000)
+    actions: list[dict[str, Any]] = Field(min_length=1, max_length=10)

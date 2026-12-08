@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+from dataclasses import asdict
+
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, UploadFile, File
 
 from app.ai.mock import MockProvider
+from app.agent.engine import AgentEngine
+from app.agent.planner import PlanningError
 from app.api.schemas import (
+    AgentRunRequest,
     CalculatorRequest,
     ChatRequest,
     ChatResponse,
@@ -22,6 +27,7 @@ router = APIRouter()
 
 registry = ToolRegistry()
 registry.register(CalculatorTool())
+agent_engine = AgentEngine(registry)
 
 chat_provider = MockProvider()
 memory_store = MemoryStore()
@@ -181,3 +187,19 @@ def list_documents() -> dict[str, object]:
     return {
         "documents": rag_pipeline.list_documents()
     }
+
+
+@router.post("/agent/run")
+def run_agent(request: AgentRunRequest) -> dict[str, object]:
+    try:
+        result = agent_engine.run(
+            goal=request.goal,
+            actions=request.actions,
+        )
+    except PlanningError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+    return asdict(result)
