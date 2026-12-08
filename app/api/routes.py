@@ -32,13 +32,9 @@ router = APIRouter()
 registry = ToolRegistry()
 registry.register(CalculatorTool())
 # External AI calls remain disabled unless explicitly enabled.
-ai_provider = (
-    OpenAIProvider()
-    if os.getenv("MYAIENGINEER_ENABLE_OPENAI") == "1"
-    and os.getenv("OPENAI_API_KEY")
-    else None
-)
+from app.ai.factory import create_ai_provider_chain
 
+ai_provider = create_ai_provider_chain()
 agent_engine = AgentEngine(registry, provider=ai_provider)
 
 chat_provider = MockProvider()
@@ -240,3 +236,28 @@ def run_natural_language_agent(
         ) from exc
 
     return asdict(result)
+
+
+# AI provider health endpoint
+from app.ai.factory import create_ai_provider
+from app.ai.health import ProviderHealthManager
+
+
+@router.get("/health/providers")
+def provider_health() -> dict:
+    try:
+        provider = create_ai_provider()
+        result = ProviderHealthManager().check(provider)
+
+        return {
+            "provider": result.to_dict()
+        }
+
+    except Exception as exc:
+        return {
+            "provider": {
+                "name": "unknown",
+                "status": "error",
+                "details": str(exc),
+            }
+        }
