@@ -104,3 +104,37 @@ def test_engine_supports_multiple_steps(engine):
     assert result.success is True
     assert len(result.execution.steps) == 2
     assert result.execution.final_output == 40.0
+
+
+def test_engine_runs_natural_language_goal():
+    import json
+
+    from app.ai.provider import AIProvider
+
+    class FixedProvider(AIProvider):
+        def generate(self, prompt: str) -> str:
+            return json.dumps({
+                "actions": [
+                    {
+                        "tool_name": "calculator",
+                        "arguments": {"expression": "10 + 5"},
+                    }
+                ]
+            })
+
+    registry = ToolRegistry()
+    registry.register(CalculatorTool())
+
+    engine = AgentEngine(registry, provider=FixedProvider())
+    result = engine.run_natural_language("Calculate ten plus five")
+
+    assert result.success is True
+    assert result.execution.final_output == 15.0
+    assert result.verification.valid is True
+
+
+def test_natural_language_requires_provider():
+    engine = AgentEngine(ToolRegistry())
+
+    with pytest.raises(PlanningError):
+        engine.run_natural_language("Calculate ten plus five")

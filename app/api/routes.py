@@ -27,7 +27,11 @@ from app.rag.pipeline import RAGPipeline
 from app.rag.store import DEFAULT_DB_PATH
 from app.rag.answerer import GroundedAnswerer
 
+from app.agent.trace_store import TraceStore
+
 router = APIRouter()
+
+trace_store = TraceStore()
 
 registry = ToolRegistry()
 registry.register(CalculatorTool())
@@ -210,8 +214,32 @@ def run_agent(request: AgentRunRequest) -> dict[str, object]:
             detail=str(exc),
         ) from exc
 
+    if result.trace is not None:
+        trace_store.save(result.trace)
+
     return asdict(result)
 
+
+
+
+@router.get("/agent/traces")
+def list_agent_traces(limit: int = 20) -> dict[str, object]:
+    try:
+        traces = trace_store.list_recent(limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {"traces": traces}
+
+
+@router.get("/agent/traces/{trace_id}")
+def get_agent_trace(trace_id: str) -> dict[str, object]:
+    trace = trace_store.get(trace_id)
+
+    if trace is None:
+        raise HTTPException(status_code=404, detail="Trace not found")
+
+    return {"trace": trace}
 
 
 @router.post("/agent/run-natural-language")
