@@ -30,3 +30,8 @@ class ChatResponse(BaseModel):
 class AgentRunRequest(BaseModel):
     goal: str = Field(min_length=1, max_length=1000)
     actions: list[dict[str, Any]] = Field(min_length=1, max_length=10)
+
+
+
+class NaturalLanguageAgentRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=1000)

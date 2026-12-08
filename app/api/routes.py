@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from dataclasses import asdict
 
 from pathlib import Path
@@ -8,6 +10,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, UploadFile, File
 
 from app.ai.mock import MockProvider
+from app.ai.models import OpenAIProvider
 from app.agent.engine import AgentEngine
 from app.agent.planner import PlanningError
 from app.api.schemas import (
@@ -15,6 +18,7 @@ from app.api.schemas import (
     CalculatorRequest,
     ChatRequest,
     ChatResponse,
+    NaturalLanguageAgentRequest,
 )
 from app.memory.store import MemoryStore
 from app.tools.calculator import CalculatorTool
@@ -27,7 +31,15 @@ router = APIRouter()
 
 registry = ToolRegistry()
 registry.register(CalculatorTool())
-agent_engine = AgentEngine(registry)
+# External AI calls remain disabled unless explicitly enabled.
+ai_provider = (
+    OpenAIProvider()
+    if os.getenv("MYAIENGINEER_ENABLE_OPENAI") == "1"
+    and os.getenv("OPENAI_API_KEY")
+    else None
+)
+
+agent_engine = AgentEngine(registry, provider=ai_provider)
 
 chat_provider = MockProvider()
 memory_store = MemoryStore()
@@ -196,6 +208,31 @@ def run_agent(request: AgentRunRequest) -> dict[str, object]:
             goal=request.goal,
             actions=request.actions,
         )
+    except PlanningError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+    return asdict(result)
+
+
+
+@router.post("/agent/run-natural-language")
+def run_natural_language_agent(
+    request: NaturalLanguageAgentRequest,
+) -> dict[str, object]:
+    if agent_engine.ai_planner is None:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "AI planning provider is not enabled. "
+                "Configure a provider before using natural-language execution."
+            ),
+        )
+
+    try:
+        result = agent_engine.run_natural_language(request.goal)
     except PlanningError as exc:
         raise HTTPException(
             status_code=400,
