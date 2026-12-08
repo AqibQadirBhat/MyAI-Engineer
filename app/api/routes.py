@@ -85,6 +85,8 @@ def chat(request: ChatRequest) -> ChatResponse:
     return ChatResponse(
         conversation_id=conversation_id,
         response=response,
+        sources=answer_result.sources,
+        used_knowledge=answer_result.used_knowledge,
     )
 
 
