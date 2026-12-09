@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import os
+import re
 
 from dataclasses import asdict
-
 from pathlib import Path
 from uuid import uuid4
 
@@ -27,8 +27,11 @@ from app.tools.registry import ToolRegistry
 from app.rag.pipeline import RAGPipeline
 from app.rag.store import DEFAULT_DB_PATH
 from app.rag.answerer import GroundedAnswerer
-
 from app.agent.trace_store import TraceStore
+
+from app.ai.factory import create_ai_provider_chain
+from app.ai.factory import create_ai_provider
+from app.ai.health import ProviderHealthManager
 
 router = APIRouter()
 
@@ -37,9 +40,8 @@ trace_store = TraceStore()
 registry = ToolRegistry()
 registry.register(CalculatorTool())
 registry.register(ProjectIntelligenceTool())
-# External AI calls remain disabled unless explicitly enabled.
-from app.ai.factory import create_ai_provider_chain
 
+# External AI calls remain disabled unless explicitly enabled.
 ai_provider = create_ai_provider_chain()
 agent_engine = AgentEngine(registry, provider=ai_provider)
 
@@ -51,6 +53,38 @@ answer_engine = GroundedAnswerer(
     rag_pipeline.retriever,
     provider=chat_provider,
 )
+
+
+def extract_calculation(message: str) -> str | None:
+    """Recognize simple arithmetic requests without an AI API."""
+
+    pattern = (
+        r"^\s*(?:(?:please\s+)?(?:calculate|compute|what\s+is)\s+)?"
+        r"(-?\d+(?:\.\d+)?)\s*"
+        r"(multiplied\s+by|divided\s+by|plus|minus|times|over|[+*/x-])"
+        r"\s*(-?\d+(?:\.\d+)?)\s*[?.!]*\s*$"
+    )
+
+    match = re.fullmatch(pattern, message, re.IGNORECASE)
+
+    if not match:
+        return None
+
+    left, operator_text, right = match.groups()
+
+    operators = {
+        "multiplied by": "*",
+        "divided by": "/",
+        "plus": "+",
+        "minus": "-",
+        "times": "*",
+        "over": "/",
+        "x": "*",
+    }
+
+    symbol = operators.get(operator_text.lower(), operator_text)
+
+    return f"{left} {symbol} {right}"
 
 
 @router.get("/health")
@@ -93,8 +127,38 @@ def chat(request: ChatRequest) -> ChatResponse:
         request.message,
     )
 
-    answer_result = answer_engine.answer(request.message)
-    response = answer_result.answer
+    expression = extract_calculation(request.message)
+
+    if expression is not None:
+        try:
+            result = registry.execute(
+                "calculator",
+                expression=expression,
+            )
+
+            if isinstance(result, dict) and "result" in result:
+                result = result["result"]
+
+        except (
+            SyntaxError,
+            ValueError,
+            ZeroDivisionError,
+            OverflowError,
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid arithmetic expression.",
+            )
+
+        response = f"{expression} = {result}"
+        sources = []
+        used_knowledge = False
+
+    else:
+        answer_result = answer_engine.answer(request.message)
+        response = answer_result.answer
+        sources = answer_result.sources
+        used_knowledge = answer_result.used_knowledge
 
     memory_store.save_message(
         conversation_id,
@@ -105,8 +169,8 @@ def chat(request: ChatRequest) -> ChatResponse:
     return ChatResponse(
         conversation_id=conversation_id,
         response=response,
-        sources=answer_result.sources,
-        used_knowledge=answer_result.used_knowledge,
+        sources=sources,
+        used_knowledge=used_knowledge,
     )
 
 
@@ -222,8 +286,6 @@ def run_agent(request: AgentRunRequest) -> dict[str, object]:
     return asdict(result)
 
 
-
-
 @router.get("/agent/traces")
 def list_agent_traces(limit: int = 20) -> dict[str, object]:
     try:
@@ -266,11 +328,6 @@ def run_natural_language_agent(
         ) from exc
 
     return asdict(result)
-
-
-# AI provider health endpoint
-from app.ai.factory import create_ai_provider
-from app.ai.health import ProviderHealthManager
 
 
 @router.get("/health/providers")
