@@ -47,6 +47,7 @@ class AgentRunResult:
     plan: ExecutionPlan
     execution: ExecutionReport
     verification: VerificationReport
+    trace: dict[str, Any] | None = None
 
     @property
     def success(self) -> bool:
