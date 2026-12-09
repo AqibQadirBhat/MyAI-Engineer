@@ -22,6 +22,7 @@ from app.api.schemas import (
 )
 from app.memory.store import MemoryStore
 from app.tools.calculator import CalculatorTool
+from app.tools.project_intelligence import ProjectIntelligenceTool
 from app.tools.registry import ToolRegistry
 from app.rag.pipeline import RAGPipeline
 from app.rag.store import DEFAULT_DB_PATH
@@ -35,6 +36,7 @@ trace_store = TraceStore()
 
 registry = ToolRegistry()
 registry.register(CalculatorTool())
+registry.register(ProjectIntelligenceTool())
 # External AI calls remain disabled unless explicitly enabled.
 from app.ai.factory import create_ai_provider_chain
 
