@@ -3,12 +3,13 @@ from __future__ import annotations
 from typing import Any
 
 from app.project.intelligence import analyze_project
+from app.project.technology import build_technology_profile
 from app.tools.base import Tool
 from app.tools.schema import ToolParameter, ToolSchema
 
 
 class ProjectIntelligenceTool(Tool):
-    """Analyze a project's structure and technology stack."""
+    """Analyze project structure and identify its technology stack."""
 
     @property
     def name(self) -> str:
@@ -17,9 +18,9 @@ class ProjectIntelligenceTool(Tool):
     @property
     def description(self) -> str:
         return (
-            "Analyze a project directory and report its structure, "
-            "programming languages, file extensions and important files. "
-            "File contents are not read."
+            "Analyze a project's structure, languages, frameworks, "
+            "dependencies, configuration and important files. "
+            "Only recognized project manifests are read."
         )
 
     @property
@@ -31,7 +32,10 @@ class ProjectIntelligenceTool(Tool):
                 ToolParameter(
                     name="root",
                     type="string",
-                    description="Path to the project directory. Defaults to the current directory.",
+                    description=(
+                        "Path to the project directory. "
+                        "Defaults to the current directory."
+                    ),
                     required=False,
                 ),
             ),
@@ -43,4 +47,8 @@ class ProjectIntelligenceTool(Tool):
         if not isinstance(root, str) or not root.strip():
             raise ValueError("Project root must be a non-empty string.")
 
-        return analyze_project(root)
+        analysis = analyze_project(root)
+        technology = build_technology_profile(root)
+
+        analysis["technology"] = technology
+        return analysis
