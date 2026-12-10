@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File
 
 from app.ai.mock import MockProvider
 from app.ai.models import OpenAIProvider
+from app.agent.chat_router import route_chat_tool
 from app.agent.engine import AgentEngine
 from app.agent.planner import PlanningError
 from app.api.schemas import (
@@ -23,6 +24,12 @@ from app.api.schemas import (
 from app.memory.store import MemoryStore
 from app.tools.calculator import CalculatorTool
 from app.tools.project_intelligence import ProjectIntelligenceTool
+from app.tools.workspace import (
+    ListFilesTool,
+    ReadFileTool,
+    WriteFileTool,
+    RunCommandTool,
+)
 from app.tools.registry import ToolRegistry
 from app.rag.pipeline import RAGPipeline
 from app.rag.store import DEFAULT_DB_PATH
@@ -40,6 +47,10 @@ trace_store = TraceStore()
 registry = ToolRegistry()
 registry.register(CalculatorTool())
 registry.register(ProjectIntelligenceTool())
+registry.register(ListFilesTool())
+registry.register(ReadFileTool())
+registry.register(WriteFileTool())
+registry.register(RunCommandTool())
 
 # External AI calls remain disabled unless explicitly enabled.
 ai_provider = create_ai_provider_chain()
@@ -135,10 +146,8 @@ def chat(request: ChatRequest) -> ChatResponse:
                 "calculator",
                 expression=expression,
             )
-
             if isinstance(result, dict) and "result" in result:
                 result = result["result"]
-
         except (
             SyntaxError,
             ValueError,
@@ -155,6 +164,21 @@ def chat(request: ChatRequest) -> ChatResponse:
         used_knowledge = False
 
     else:
+        tool_response = route_chat_tool(request.message, registry)
+
+        if tool_response is not None:
+            memory_store.save_message(
+                conversation_id,
+                "assistant",
+                tool_response,
+            )
+            return ChatResponse(
+                conversation_id=conversation_id,
+                response=tool_response,
+                sources=[],
+                used_knowledge=False,
+            )
+
         answer_result = answer_engine.answer(request.message)
         response = answer_result.answer
         sources = answer_result.sources
