@@ -7,6 +7,9 @@ from typing import Any
 class Tool(ABC):
     """Base interface for all MyAIEngineer tools."""
 
+    # Tools must explicitly opt in before the executor retries them.
+    retry_safe = False
+
     @property
     @abstractmethod
     def name(self) -> str:
