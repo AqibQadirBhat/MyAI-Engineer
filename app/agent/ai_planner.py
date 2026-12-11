@@ -20,16 +20,34 @@ class AIPlanner:
         self.registry = registry
         self.validator = DeterministicPlanner(registry)
 
-    def create_plan(self, goal: str) -> ExecutionPlan:
+    def create_plan(
+        self,
+        goal: str,
+        project_context: dict | None = None,
+    ) -> ExecutionPlan:
         if not isinstance(goal, str) or not goal.strip():
             raise PlanningError("Task goal cannot be empty")
 
         schemas = self.registry.schemas()
 
+        context_text = (
+            json.dumps(project_context, indent=2, default=str)
+            if project_context
+            else "No project context provided."
+        )
+
         prompt = f"""
 You are the planning component of MyAIEngineer.
 
 Convert the user's goal into a sequence of tool actions.
+
+PROJECT CONTEXT:
+{context_text}
+
+Use this context to understand the existing codebase.
+Prefer the project's detected languages, frameworks and dependencies.
+Respect its existing structure and important files.
+Do not assume files, frameworks or dependencies that are not shown.
 
 USER GOAL:
 {goal}

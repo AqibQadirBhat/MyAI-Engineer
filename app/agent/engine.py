@@ -5,6 +5,7 @@ from typing import Any
 
 from app.ai.provider import AIProvider
 from app.agent.ai_planner import AIPlanner
+from app.project.context import build_project_context
 from app.agent.models import AgentRunResult
 from app.agent.observability import ExecutionTrace
 from app.agent.planner import DeterministicPlanner, PlanningError
@@ -211,7 +212,11 @@ class AgentEngine:
         )
 
         try:
-            plan = self.ai_planner.create_plan(goal)
+            project_context = build_project_context('.')
+            plan = self.ai_planner.create_plan(
+                goal,
+                project_context=project_context,
+            )
 
             return self._execute_plan(
                 plan,
