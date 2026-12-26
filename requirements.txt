@@ -13,3 +13,7 @@ truststore==0.10.5
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 python-multipart>=0.0.20
+fastapi==0.168.5
+uvicorn==0.58.0
+httpx==0.29.0
+pytest==9.2.0

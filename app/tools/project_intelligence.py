@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.project.intelligence import analyze_project
+from app.project.dependencies import analyze_dependency_integrity
 from app.project.technology import build_technology_profile
 from app.tools.base import Tool
 from app.tools.schema import ToolParameter, ToolSchema
@@ -51,4 +52,5 @@ class ProjectIntelligenceTool(Tool):
         technology = build_technology_profile(root)
 
         analysis["technology"] = technology
+        analysis["dependency_integrity"] = analyze_dependency_integrity(root)
         return analysis

@@ -5,6 +5,7 @@ from typing import Any
 
 from app.project.intelligence import analyze_project
 from app.project.technology import build_technology_profile
+from app.project.dependencies import analyze_dependency_integrity
 
 
 def _build_summary(analysis: dict[str, Any], technology: dict[str, Any]) -> str:
@@ -51,6 +52,7 @@ def build_project_context(root: str | Path = ".") -> dict[str, Any]:
 
     analysis = analyze_project(root)
     technology = build_technology_profile(root)
+    dependency_integrity = analyze_dependency_integrity(root)
 
     return {
         "root": analysis.get("root", str(Path(root).resolve())),
@@ -62,5 +64,6 @@ def build_project_context(root: str | Path = ".") -> dict[str, Any]:
         },
         "structure": analysis.get("structure", []),
         "technology": technology,
+        "dependency_integrity": dependency_integrity,
         "summary": _build_summary(analysis, technology),
     }
