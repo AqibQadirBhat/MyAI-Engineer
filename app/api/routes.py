@@ -180,9 +180,17 @@ def chat(request: ChatRequest) -> ChatResponse:
             )
 
         answer_result = answer_engine.answer(request.message)
-        response = answer_result.answer
-        sources = answer_result.sources
-        used_knowledge = answer_result.used_knowledge
+
+        if answer_result.used_knowledge:
+            response = answer_result.answer
+            sources = answer_result.sources
+            used_knowledge = True
+        else:
+            response = chat_provider.generate(
+                f"You are MyAIEngineer.\n\nUser: {request.message}"
+            )
+            sources = []
+            used_knowledge = False
 
     memory_store.save_message(
         conversation_id,
