@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from app.tools.registry import ToolRegistry
 from app.agent.models import ExecutionPlan, ExecutionReport, StepResult
 
@@ -12,11 +14,30 @@ class ToolExecutor:
         registry: ToolRegistry,
         max_retries: int = 1,
     ):
-        if not isinstance(max_retries, int) or max_retries < 0:
+        if not isinstance(max_retries, int) or isinstance(max_retries, bool) or max_retries < 0:
             raise ValueError("max_retries must be a non-negative integer")
 
         self.registry = registry
         self.max_retries = max_retries
+
+    @staticmethod
+    def _structured_failure(output: object) -> str | None:
+        """Return an error message when a tool explicitly reports failure."""
+
+        if not isinstance(output, Mapping):
+            return None
+
+        if output.get("success") is not False:
+            return None
+
+        details = (
+            output.get("error")
+            or output.get("stderr")
+            or output.get("message")
+            or "Tool reported an unsuccessful result."
+        )
+
+        return str(details)
 
     def execute(self, plan: ExecutionPlan) -> ExecutionReport:
         results = []
@@ -34,15 +55,32 @@ class ToolExecutor:
                         step.tool_name,
                         **step.arguments,
                     )
-                    results.append(
-                        StepResult(
-                            step_id=step.step_id,
-                            tool_name=step.tool_name,
-                            success=True,
-                            output=output,
+
+                    structured_error = self._structured_failure(output)
+
+                    if structured_error is not None:
+                        results.append(
+                            StepResult(
+                                step_id=step.step_id,
+                                tool_name=step.tool_name,
+                                success=False,
+                                output=output,
+                                error=structured_error,
+                            )
                         )
-                    )
-                    final_output = output
+                        status = "failed"
+                        final_output = None
+                    else:
+                        results.append(
+                            StepResult(
+                                step_id=step.step_id,
+                                tool_name=step.tool_name,
+                                success=True,
+                                output=output,
+                            )
+                        )
+                        final_output = output
+
                     break
 
                 except Exception as exc:
@@ -60,6 +98,7 @@ class ToolExecutor:
                         status = "failed"
                         final_output = None
                         break
+
             if status == "failed":
                 break
 
